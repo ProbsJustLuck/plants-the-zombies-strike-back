@@ -1,159 +1,196 @@
 """Dino Game in Python
 
 A game similar to the famous Chrome Dino Game, built using pygame-ce.
-Made by intern: @bassemfarid, no one or nothing else. 🤖
+
+Author: @SalmanMahmood2, prev intern: @bassemfarid.
+Commit: 97aa82ce5b0b74a472db5df1c2b7d8fe4ae3ceb7
 """
 
+# Log load time.
+
+import time
+start = time.time();
+
 import pygame
-import random
+from random import randint
 
 import constants
+import state
+from assets import *
 import assets
 import render
+import utils
+import obstacles.main as obs
+import obstacles.zomboss as zomboss
 
-def obstacle_movement(obstacle_list):
-    if obstacle_list:
-        new_list = []
-        for obstacle_rect in obstacle_list:
-            obstacle_rect.x -= 5
-
-            # Handle collisions
-            if obstacle_rect.colliderect(assets.player_rect):
-                global is_playing, players_gravity_speed
-
-                is_playing = False
-                assets.player_rect.midbottom = (80, 300)
-                players_gravity_speed = 0
-
-                assets.level_main.fadeout(constants.MUSIC_FADE_TIME)
-                assets.intro_music.play(loops=-1, fade_ms=constants.MUSIC_FADE_TIME)
-
-                return []
-            
-            # Delete obstacle if the item is offscreen
-            if obstacle_rect.x > -100: new_list.append(obstacle_rect)
-
-            # Blit the obstacle onscreen
-            if obstacle_rect.bottom == constants.GROUND_Y: assets.screen.blit(assets.egg_surf, obstacle_rect)
-            else: assets.screen.blit(assets.zombie_head_surf, obstacle_rect)
-        return obstacle_list
-    else: return []
-
-def player_animation():
-    if assets.player_rect.bottom < 300:
-        assets.player_surf = assets.player_jump
-    else:
-        assets.player_index += 0.1
-        if assets.player_index >= len(assets.player_walk): assets.player_index = 0
-        assets.player_surf = assets.player_walk[int(assets.player_index)]
+print(f"Load took {time.time() - start: .4f}s")
 
 # Initialize Pygame and create a window
 pygame.init()
 clock = pygame.time.Clock()
-running = True  # Pygame main loop, kills pygame when False
-
-# Game state variables
-is_playing = False  # Whether in game or in menu
-players_gravity_speed = 0  # The current speed at which the player falls
-score = 0 # Starting score (keep at 0)
-
-# Handle start time
-start_time = 0
-
-# Timer
-obstacle_timer = pygame.USEREVENT + 1
-pygame.time.set_timer(obstacle_timer, 1200)
-
-zombie_head_animation_timer = pygame.USEREVENT + 2
-pygame.time.set_timer(zombie_head_animation_timer, 100)
-
-egg_animation_timer = pygame.USEREVENT + 3
-pygame.time.set_timer(egg_animation_timer, 400)
 
 assets.intro_music.play(loops=-1)
 
-while running:
+while state.running:
     # Poll for events
-    for event in pygame.event.get():
-        # pygame.QUIT --> user clicked X to close your window
-        if event.type == pygame.QUIT:
-            running = False
+    for event in pygame.event.get(): utils.event_handler(event)
 
-        elif is_playing:
-            # When player wants to jump by pressing SPACE
-            if (
-                event.type == pygame.KEYDOWN
-                and event.key == pygame.K_SPACE
-                or event.type == pygame.MOUSEBUTTONDOWN
-            ) and assets.player_rect.bottom >= constants.GROUND_Y:
-                players_gravity_speed = constants.JUMP_GRAVITY_START_SPEED
-                assets.player_jump_sound.set_volume(0.15)
-                assets.player_jump_sound.play()
-            elif event.type == obstacle_timer: # Handle spawning obstacles
-                if random.randint(0, 2):
-                    assets.obstacle_rect_list.append(assets.egg_surf.get_rect(bottomleft=(random.randint(900, 1100), constants.GROUND_Y)))
-                else:
-                    assets.obstacle_rect_list.append(assets.zombie_head_surf.get_rect(bottomleft=(random.randint(900, 1100), constants.GROUND_Y - 80)))
-            elif event.type == zombie_head_animation_timer:
-                if assets.zombie_head_index == 0: assets.zombie_head_index = 1
-                else: assets.zombie_head_index = 0
-                assets.zombie_head_surf = assets.zombie_head_walk[assets.zombie_head_index]
-            elif event.type == egg_animation_timer:
-                if assets.egg_index == 0: assets.egg_index = 1
-                else: assets.egg_index = 0
-                assets.egg_surf = assets.egg_walk[assets.egg_index]
+    if state.is_playing:
+        # Pre script vars
+        # Update clock times (dumbahh way)
+        if state.paused: state.pause_time_add = pygame.time.get_ticks()
         else:
-            # When player wants to play again by pressing SPACE
-            if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:
-                is_playing = True
-                start_time = pygame.time.get_ticks()
-                assets.intro_music.fadeout(constants.MUSIC_FADE_TIME)
-                assets.level_main.play(loops=-1, fade_ms=constants.MUSIC_FADE_TIME)
+            utils.timer_handler(state.pause_time_add - state.pause_time_old)
+            state.pause_time += state.pause_time_add - state.pause_time_old
+            state.pause_time_add = pygame.time.get_ticks()
+            state.pause_time_old = pygame.time.get_ticks()
+        if state.dialogue: state.dialogue_time_add = pygame.time.get_ticks()
+        else:
+            if not state.skip_reset: utils.timer_handler(state.dialogue_time_add - state.dialogue_time_old)
+            else: state.skip_reset = False
+            state.dialogue_time += state.dialogue_time_add - state.dialogue_time_old
+            state.dialogue_time_add = pygame.time.get_ticks()
+            state.dialogue_time_old = pygame.time.get_ticks()
+        if state.boosting_score and not state.paused and not state.dialogue: state.boosting_score_add = pygame.time.get_ticks()
+        else:
+            state.boosting_score_total += state.boosting_score_add - state.pause_time_old
+            state.boosting_score_add = pygame.time.get_ticks()
+            state.boosting_score_old = pygame.time.get_ticks()
 
-    if is_playing:
-        assets.screen.fill("purple")  # Wipe the assets.screen
+        # Blit default level assetss
+        render.render_background() 
+        screen.blit(GROUND_SURF, (0, constants.GROUND_Y))
 
-        # Blit the level assets
-        assets.screen.blit(assets.SKY_SURF, (0, 0))
-        assets.screen.blit(assets.GROUND_SURF, (0, constants.GROUND_Y))
-        score = render.display_score(assets.screen, start_time)
+        # Adjust player's vertical/horizontal location
+        if not state.paused:
+            assets.player_rect.y += state.players_gravity_speed
+            if assets.player_rect.bottom > constants.GROUND_Y:
+                assets.player_rect.bottom = constants.GROUND_Y
+                state.players_gravity_speed = 0
+            elif assets.player_rect.bottom != constants.GROUND_Y:
+                state.players_gravity_speed += 1
+        if not state.paused and state.dash_freedom == "limited" and state.dashing[0]:
+            if state.dashing[2] == "right":
+                if state.dashing[1] == 1 and assets.player_rect.left < 245: assets.player_rect.x += 10
+                elif state.dashing[1] == 2 and assets.player_rect.left < 445: assets.player_rect.x += 10
+                elif (state.dashing[1] == 2 and assets.player_rect.left == 445) or (state.dashing[1] == 1 and assets.player_rect.left == 245):
+                    state.dashing[0] = False
+                    state.dashing[2] = "None"
+                elif state.dashing[1] == 1 and assets.player_rect.left > 245: state.dashing[1] = 2
+            elif state.dashing[2] == "left":
+                if state.dashing[1] == 1 and assets.player_rect.left > 245: assets.player_rect.x -= 10
+                elif state.dashing[1] == 0 and assets.player_rect.left > 25: assets.player_rect.x -= 10
+                elif (state.dashing[1] == 1 and assets.player_rect.left == 245) or (state.dashing[1] == 0 and assets.player_rect.left == 25):
+                    state.dashing[0] = False
+                    state.dashing[2] = "None"
+                elif state.dashing[1] == 1 and assets.player_rect.left < 245: state.dashing[1] = 0
+        elif not state.paused and state.dash_freedom == "free" and state.dashing[0]:
+            if state.dashing[2] == "right" and assets.player_rect.left < 545: assets.player_rect.x += 10
+            if state.dashing[2] == "left" and assets.player_rect.left > 25: assets.player_rect.x -= 10
 
-        # Adjust player's vertical location then blit it
-        assets.player_rect.y += players_gravity_speed
-        if assets.player_rect.bottom > constants.GROUND_Y:
-            assets.player_rect.bottom = constants.GROUND_Y
-            players_gravity_speed = 0
-        elif assets.player_rect.bottom != constants.GROUND_Y:
-            players_gravity_speed += 1.25
-        player_animation()
-        assets.screen.blit(assets.player_surf, assets.player_rect)
+        if state.paused:
+            # Manually blit objects/obstacles, don't animate
+            obs.render_obstacles(state.obstacle_rect_list)
+            if assets.explosion_frame != -1: assets.screen.blit(assets.explosion[assets.explosion_frame], assets.explosion[assets.explosion_frame].get_rect(center = (assets.explosion_pos)))
+            obs.render_shields()
+            render.render_player()
+        else:
+            # Iterate through all obstacles (movement, collisions, etc.)
+            state.obstacle_rect_list = obs.iterate_obstacles(state.obstacle_rect_list)
+            # Animate obstacles
+            render.handle_animations()
+            obs.render_shields()
+            # Handle player animation
+            render.player_animation()
 
-        # Enemy logic
-        assets.obstacle_rect_list = obstacle_movement(assets.obstacle_rect_list)
+        if assets.active != "none":
+            assets.powerup_rect.left -= 2
+            if assets.active == "score_booster":
+                assets.screen.blit(assets.score_booster, assets.powerup_rect)
+            elif assets.active == "invulnerability":
+                assets.screen.blit(assets.invulnerability, assets.powerup_rect)
+            elif assets.active == "lives":
+                assets.screen.blit(assets.lives_powerup, assets.powerup_rect)
+            
+            if assets.player_rect.colliderect(assets.powerup_rect):
+                assets.powerup_rect.left = -40
+                if assets.active == "score_booster":
+                    state.boosting_score = True
+                    state.boosting_score_frames = pygame.time.get_ticks()
+                elif assets.active == "invulnerability":
+                    tmp_invul = True
+                    state.tmp_invul_frames = pygame.time.get_ticks()
+                elif assets.active == "lives":
+                    if state.lives < 3: state.lives += 1
+                assets.active = "none"
+            if assets.powerup_rect.left < -40:
+                assets.active = "none"
 
-        # a
-        pygame.draw.ellipse(assets.screen, "Gold", pygame.Rect(pygame.mouse.get_pos()[0] - 50, pygame.mouse.get_pos()[1] - 50, 100, 100))
+        # Stage handler
+        zomboss.check_stage(state.score // 100)
+        # Typewriter handler
+        if 0 < len(state.tw_queries):
+            state.dialogue = True
+            assets.timers["next_obstacle_spawn"] = 0
+            
+            state.tw_done = zomboss.typewrite(state.tw_queries[0], state.tw_skipped)
+            if state.tw_done and not state.tw_waiting and not state.tw_continue: 
+                state.tw_waiting = True
+                pygame.time.set_timer(assets.zomboss_typewriter, 2000, 1)
+            elif not state.tw_waiting and not state.tw_continue:
+                state.tw_waiting = False
+                pygame.time.set_timer(assets.zomboss_typewriter, 0)
+        
+        # Spawn enemies
+        if pygame.time.get_ticks() >= assets.timers["next_obstacle_spawn"] and assets.timers["next_obstacle_spawn"] != 0 and not state.paused: 
+            num = randint(0, len(obs.spawnables)-1)
 
+            if obs.obstacles[obs.spawnables[num]]["enemy_count"] < obs.obstacles[obs.spawnables[num]]["max_enemies"]:
+                obs.spawn_obstacle(obs.spawnables[num], randint(825, 1025))
+            else:
+                assets.timers["next_obstacle_spawn"] = pygame.time.get_ticks() + 500
+
+        # Display the score
+        state.score = render.display_score(screen, state.start_time)
+
+        # Pause menu
+        if state.paused:
+            assets.blurred_screen.blit(assets.screen, (0, 0))
+            blur = pygame.transform.box_blur(assets.blurred_screen, 3)
+            assets.screen.blit(blur, blur.get_rect(topleft = (0, 0)))
+
+            screen.blit(assets.see_through, assets.see_through_rect)
+            screen.blit(assets.pause_text, assets.pause_text.get_rect(center = (400, 130)))
+            state.pause_resume_rect = render.create_button(400, 190, "RESUME", -1, 35)
+            state.pause_quit_rect = render.create_button(400, 240, "QUIT", -1, 35)
+            
+
+        # Debug info
+        assets.coords_text = game_font.render(str(pygame.mouse.get_pos()), False, "Black")
+        assets.screen.blit(assets.coords_text, assets.coords_text.get_rect(topleft = (10, 10)))
+
+        assets.timer_text = game_font.render(str(assets.timers["next_obstacle_spawn"]) + ", " + str(assets.timers["next_obstacle_spawn"] // 100), False, "Black")
+        assets.screen.blit(assets.timer_text, assets.timer_text.get_rect(topleft = (10, 20)))
+
+        assets.paused_text = game_font.render(str(state.paused), False, "Black")
+        assets.screen.blit(assets.paused_text, assets.paused_text.get_rect(topleft = (10, 30)))
+
+        assets.game_ticks_text = game_font.render(str(pygame.time.get_ticks()) + ", " + f"{clock.get_fps(): .2f}" + ", " + str(state.lives), False, "Black")
+        assets.screen.blit(assets.game_ticks_text, assets.game_ticks_text.get_rect(topleft = (10, 40)))
+
+        text = game_font.render(str(state.dashing) + " " + str(assets.player_rect.left), False, "Black")
+        assets.screen.blit(text, text.get_rect(topleft = (10, 50)))
     # When game is over, display game over message
     else:
-        assets.screen.fill("black")
-        assets.screen.blit(assets.player_stare, assets.player_stare_rect)
+        if state.score == 0 and not state.controls_menu:
+            render.display_start_screen()
+        if state.score == 0 and state.controls_menu:
+            render.display_controls_screen()
+        elif state.render_screen and state.score != 0:
+            state.render_screen = False
+            render.display_end_screen()
 
-        if score == 0:
-            assets.screen.blit(assets.game_name, assets.game_name_rect)
-            game_message = pygame.transform.scale_by(assets.game_font.render("Press space to start!", False, "Green"), 0.8)
-            game_message_rect = game_message.get_rect(center = (400, 300))
-            assets.screen.blit(game_message, game_message_rect)
-        else:
-            text = pygame.transform.scale_by(assets.game_font.render("Game Over!", False, "Green"), 1.5)
-            text_rect = text.get_rect(center = (400, 80))
-            assets.screen.blit(text, text_rect)
-
-            text = pygame.transform.scale_by(assets.game_font.render(f"Score: {score // 100}", False, "Green"), 0.8)
-            text_rect = text.get_rect(center = (400, 300))
-            assets.screen.blit(text, text_rect)
-
-    # flip the display to put your work on assets.screen
+    # flip the display to put your work on screen
     pygame.display.flip()
 
     clock.tick(60)  # Limits game loop to 60 FPS
