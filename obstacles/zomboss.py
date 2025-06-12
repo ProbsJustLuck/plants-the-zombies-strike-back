@@ -1,4 +1,5 @@
-# A utility file for the zomboss boss.
+# A utility file for the yellowboss boss.
+
 import pygame
 from random import randint
 
@@ -7,6 +8,7 @@ import state
 import assets
 import obstacles.main as obs
 import render
+
 
 def typewrite(query: list, skipped: bool) -> bool:
     """
@@ -192,16 +194,6 @@ def check_stage(score: int) -> None:
         if 10 <= score <= 60:
             surf = render.add_background_to_text(render.create_text("Press " + str(pygame.key.name(state.keys["jump"]).upper()) + " to jump over obstacles!", "Black", 40), "#CFE7FF", 9)
             assets.screen.blit(surf, surf.get_rect(center = (400, 160)))
-        elif 60 <= score <= 120:
-            # Manually add bg because i cba to rewrite the entire func and its 2 lines not 1
-            text = render.create_text("Good job!", "Black", 40)
-            surf = pygame.Surface((500, 60))
-
-            surf.fill("#CFE7FF")
-            assets.screen.blit(surf, surf.get_rect(center = (400, 170)))
-
-            render.draw_text(400, 160, "Good job!", "Black", 40)
-            render.draw_text(400, 180, "Keep avoiding obstacles to gain score!", "Black", 40)
         elif 240 <= score <= 300:
             surf = render.add_background_to_text(render.create_text("Powerups may now spawn randomly!", "Black", 40), "#CFE7FF", 9)
             assets.screen.blit(surf, surf.get_rect(center = (400, 160)))
@@ -228,7 +220,7 @@ def advance_stage(stage_number: int) -> None:
     """
 
     if stage_number == 0:
-        query("idle", "Hmm, what is this?", "A lone sunflower, who thinks they can stop me?")
+        query("idle", "Hmm, what is this?", "A lone " + str(state.current_skin) + ", who thinks they can stop me?")
         query("anger", "I see you got past my crawlers.", "Can you survive my floating heads though?")
         obs.spawnables.append("zombie_head")
         obs.obstacles["zombie_crawler"]["cooldown"] = 2500
@@ -265,7 +257,10 @@ def advance_stage(stage_number: int) -> None:
         query("sadness", "I'm not sure what else I can pull out of my hat...")
         query("confusion", "Wait... I have an idea...", "Could it possibly work?")
         query("happiness", "IT'S INGENOUS! NEVER THOUGHT BEFORE")
-        query("idle", "Nothing can stop these guys! Even CLICKING ON THEM!", "I've never personally tried that before though...")
+        if state.balloon_destruction == "click":
+            query("idle", "Nothing can stop these guys! Even CLICKING ON THEM!", "I've never personally tried that before though...")
+        else:
+            query("idle", "Nothing can stop these guys! Even PRESSING " + pygame.key.name(state.keys["pop_balloon"]).upper() + "!", "I've never personally tried that before though...")
         obs.spawnables.append("zombie_bomber")
     elif stage_number == 4:
         query("sadness", "That didn't work... ?")
@@ -283,4 +278,11 @@ def advance_stage(stage_number: int) -> None:
         obs.spawnables.append("zombie_miner")
         obs.spawnables.append("zombie_shield")
         for key in obs.obstacles:
-            obs.obstacles[key]["cooldown"] = 1000
+            obs.obstacles[key]["cooldown"] = 1200
+    elif stage_number == 6:
+        query("sadness", "I've truly exhausted everything...")
+        query("idle", "You win, " + state.current_skin + "... You've finally-", "unlocked freeplay- there is no end!")
+        query("anger", "It will get a lot harder from now on.")
+        query("happiness", "GOOD BYE AND FARE WELL " + state.current_skin.upper() + "!!")
+        for key in obs.obstacles:
+            obs.obstacles[key]["cooldown"] = 900

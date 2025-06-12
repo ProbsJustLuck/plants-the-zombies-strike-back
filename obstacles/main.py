@@ -1,3 +1,5 @@
+# Contains a handful of functions relating to obstacles in the game, such as spawning them, resetting them, and killing the player
+
 import state
 from assets import *
 import assets
@@ -135,7 +137,7 @@ def iterate_obstacles(obstacle_list) -> list:
                     obstacles["zombie_imp"]["surf"] = assets.zombie_imp_walk[0]
                 if obstacle_list[i][0].bottom < constants.GROUND_Y and obstacles["zombie_imp"]["speed"] > 0: obstacle_list[i][0].y += obstacles["zombie_imp"]["speed"]
                 if obstacles["zombie_imp"]["speed"] < 0: obstacle_list[i][0].y += obstacles["zombie_imp"]["speed"]
-                if obstacle_list[i][0].bottom > constants.GROUND_Y: obstacle_list[i][0].y = constants.GROUND_Y
+                if obstacle_list[i][0].bottom > constants.GROUND_Y: obstacle_list[i][0].bottom = constants.GROUND_Y
             elif name == "zombie_miner":
                 if not obstacle_list[i][4]: 
                     obstacle_list[i][0].x -= 3
@@ -165,16 +167,18 @@ def iterate_obstacles(obstacle_list) -> list:
 
             # Handle collisions (if the player is hit)
             if rect.colliderect(assets.player_hitbox) and name != "zombie_shield":
-                if state.lives > 1 and not state.invulnerable:
+                if state.lives > 1 and not state.invulnerable and not state.tmp_invul:
+                    state.hurt_fx = True
                     state.lives -= 1
                     state.invulnerable = True
                     state.invulnerability_frames = pygame.time.get_ticks()
-                if not state.invulnerable:
+                if not state.invulnerable and not state.tmp_invul:
+                    state.last_killed_by = name
                     kill_player()
                     return []
             
             # Delete obstacle if the item is offscreen
-            if rect.x > -150: new_list.append(obstacle_list[i])
+            if rect.x > -150 and obstacle_list[i][0].top < constants.GROUND_Y: new_list.append(obstacle_list[i])
             else: # If it was deleted...
                 reset_obstacles(name, 2)
 
@@ -184,13 +188,24 @@ def iterate_obstacles(obstacle_list) -> list:
     else: return []
 
 
-def render_shields():
+def render_shields() -> None:
+    """
+    Helper function to render shields around zombie shields.
+
+    Args:
+        None
+    
+    Returns:
+        None
+    """
+
     for i in range(len(state.obstacle_rect_list)):
         if state.obstacle_rect_list[i][1] == "zombie_shield":
+            # First create at a very small size to pixelate it, then increase the size to the one we want
             BASE_SIZE = 16
             SCALE = 16
 
-            tiny = pygame.Surface((BASE_SIZE, BASE_SIZE), pygame.SRCALPHA)
+            tiny = pygame.Surface((BASE_SIZE, BASE_SIZE), pygame.SRCALPHA) # Needs this flag or else it isn't transparent
             tiny.fill((0,0,0,0))  
 
             pygame.draw.ellipse(tiny, (101,101,101,220), tiny.get_rect())
@@ -213,6 +228,9 @@ def render_obstacles(obstacle_list) -> None:
     """
     if obstacle_list:
         for i in range(len(obstacle_list)): 
+            if obstacle_list[i][1] == "zombie_miner" and not obstacle_list[i][3]:
+                screen.blit(assets.zombie_miner_walk[0], obstacle_list[i][0])
+                continue
             screen.blit(obstacles[obstacle_list[i][1]]["surf"], obstacle_list[i][0])
 
 
@@ -283,6 +301,7 @@ def pop_bomber(item: pygame.Rect) -> None:
     Returns:
         None
     """
+    assets.pop.play()
 
     obstacles["zombie_bomber"]["lives"] -= 1
     if obstacles["zombie_bomber"]["lives"] == 0:
@@ -333,11 +352,12 @@ def kill_player() -> None:
     state.dashing[1] = 0
     state.dashing[2] = "None"
 
-    state.score = pygame.time.get_ticks() - state.start_time - state.pause_time - state.dialogue_time - max((state.pause_time_add - state.pause_time_old), (state.dialogue_time_add - state.dialogue_time_old)) + (state.boosting_score + (state.boosting_score_add - state.boosting_score_old))
+    state.score = pygame.time.get_ticks() - state.start_time - state.pause_time - state.dialogue_time - max((state.pause_time_add - state.pause_time_old), (state.dialogue_time_add - state.dialogue_time_old)) + (state.boosting_score_total + (state.boosting_score_add - state.boosting_score_old))
 
     assets.level_main.fadeout(constants.MUSIC_FADE_TIME)
     assets.intro_music.play(loops=-1, fade_ms=constants.MUSIC_FADE_TIME)
 
+    assets.powerup_rect.left = -40
     state.obstacle_rect_list.clear()
     for key in obstacles:
         # Reset all obstacles

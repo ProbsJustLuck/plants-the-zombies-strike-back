@@ -1,12 +1,13 @@
 # A constants file, variables used globally that do not change.
+
 import pygame
 
 GROUND_Y = 300  # The Y-coordinate of the ground level
 JUMP_GRAVITY_START_SPEED = -20  # The speed at which the player jumps
 MUSIC_FADE_TIME = 250 # The speed of which music fades out (in MS)
 OBSTACLE_SPAWN_TIME = 3200 # The delay of the first obstacle spawning
-#STAGE_THRESHOLDS = [210, 360, 650, 800, 1200, 1500]  # The score thresholds for each stage
-STAGE_THRESHOLDS = [1200]
+STAGE_THRESHOLDS = [210, 360, 650, 800, 1200, 1500, 1700]  # The score thresholds for each stage
+#STAGE_THRESHOLDS = [1200] # debugging stuff
 EXPLOSION_TICKS_PER_FRAME = 60 # How many frames to change the explosion by 1 frame 
 
 DEFAULT_JUMP_KEY = pygame.K_SPACE

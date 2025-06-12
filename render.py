@@ -1,9 +1,13 @@
+# Contains many, many lines of code related to rendering certain aspects of the game, like menus or obstacles or animations.
+# this code might just be spaghetti, but it works and it isn't laggy.
+
 import pygame
 import assets
 import state
 import obstacles.main as obs
 import constants
 from random import randint
+
 
 def display_score(screen: pygame.Surface, start_time: int) -> int:
     """
@@ -19,7 +23,7 @@ def display_score(screen: pygame.Surface, start_time: int) -> int:
     Returns:
         int: The adjusted game score (in milliseconds)
     """
-    time = pygame.time.get_ticks() - start_time - state.pause_time - state.dialogue_time - max((state.pause_time_add - state.pause_time_old), (state.dialogue_time_add - state.dialogue_time_old)) + (state.boosting_score + (state.boosting_score_add - state.boosting_score_old))
+    time = pygame.time.get_ticks() - start_time - state.pause_time - state.dialogue_time - max((state.pause_time_add - state.pause_time_old), (state.dialogue_time_add - state.dialogue_time_old)) + (state.boosting_score_total + (state.boosting_score_add - state.boosting_score_old))
 
     score_surf = pygame.transform.scale_by(assets.game_font.render(str(time // 100), False, "Black"), 3)
     score_rect = score_surf.get_rect(center=(400, 50))
@@ -42,7 +46,7 @@ def display_start_screen() -> None:
     """
 
     assets.screen.blit(assets.start_screen, assets.start_screen.get_rect(topleft = (0, 0)))
-    assets.screen.blit(assets.player_stare, assets.player_stare.get_rect(center = (400, 250)))
+    assets.screen.blit(assets.zombie_stare, assets.zombie_stare.get_rect(center = (400, 250)))
 
 
     if assets.start_opacity < 255: assets.start_opacity += 3
@@ -58,8 +62,11 @@ def display_start_screen() -> None:
     # START GAME
     state.start_game_rect = create_button(400, 200, "START GAME", assets.start_opacity)
 
+    # INFOPEDIA
+    state.infopedia_rect = create_button(475, 250, "INFOPEDIA", assets.start_opacity)
+
     # CONTROLS
-    state.controls_rect = create_button(400, 250, "OPTIONS", assets.start_opacity)
+    state.controls_rect = create_button(325, 250, "OPTIONS", assets.start_opacity)
 
     # QUIT
     state.quit_rect = create_button(400, 300, "QUIT GAME", assets.start_opacity)
@@ -68,8 +75,18 @@ def display_start_screen() -> None:
 
 
 def display_controls_screen() -> None:
+    """
+    Renders the options menu on screen.
+
+    Args:
+        None
+
+    Returns:
+        None
+    """
+
     assets.screen.blit(assets.start_screen, assets.start_screen.get_rect(topleft = (0, 0)))
-    assets.screen.blit(assets.player_stare, assets.player_stare.get_rect(center = (400, 250)))
+    assets.screen.blit(assets.zombie_stare, assets.zombie_stare.get_rect(center = (400, 250)))
 
     text = add_outline_to_image(create_text("Options", "#1c6e18", 60), thickness=3, outline_color=(0, 0, 0))
     assets.screen.blit(text, text.get_rect(center = (400, 80)))
@@ -77,7 +94,10 @@ def display_controls_screen() -> None:
     controls_bounds.fill("#717171")
     assets.screen.blit(add_outline_to_image(controls_bounds, 3, (0, 0, 0)), (275, 140))
 
+    # Depending on the options section, show different config options
     if state.controls_sect == "Controls":
+        # Each individual key needs to change text if we're waiting on key or not. It also needs to render tooltips but we can't run the conventional create_button as that has a background
+        # We also adjust the width of each key to match the size of the control. Space is wider than "x" for example. This ensures accurate tooltips
         if state.waiting_for_key[1] != "jump": text = create_text("Jump: " + str(pygame.key.name(state.keys["jump"]).title()), "Black", 30)
         else: text = create_text("Jump: Waiting...", "Black", 30)
         text_rect = text.get_rect(topleft = assets.jump_rect.topleft)
@@ -110,6 +130,7 @@ def display_controls_screen() -> None:
         info = render_tooltip(assets.pop_balloon_rect)
         if info[0] != None: assets.screen.blit(info[0], info[1])
     elif state.controls_sect == "Difficulty":
+        # Render each individual option. Each copies almost exactly as keybinds, but it doesn't need the specific logic, just a toggle for each option
         text = create_text("Dashing: " + str(state.dash_freedom.title()), "Black", 25)
         text_rect = text.get_rect(topleft = assets.dash_freedom_rect.topleft)
         assets.screen.blit(text, text_rect)
@@ -137,7 +158,22 @@ def display_controls_screen() -> None:
         assets.balloon_destruction_rect.width = text_rect.width
         info = render_tooltip(assets.balloon_destruction_rect)
         if info[0] != None: assets.screen.blit(info[0], info[1])
+
+        text = create_text("Sound FX: " + str(state.sound_fx).upper(), "Black", 25)
+        text_rect = text.get_rect(topleft = assets.sound_fx_rect.topleft)
+        assets.screen.blit(text, text_rect)
+        assets.sound_fx_rect.width = text_rect.width
+        info = render_tooltip(assets.sound_fx_rect)
+        if info[0] != None: assets.screen.blit(info[0], info[1])
+
+        text = create_text("Music: " + str(state.music).upper(), "Black", 25)
+        text_rect = text.get_rect(topleft = assets.music_rect.topleft)
+        assets.screen.blit(text, text_rect)
+        assets.music_rect.width = text_rect.width
+        info = render_tooltip(assets.music_rect)
+        if info[0] != None: assets.screen.blit(info[0], info[1])
     elif state.controls_sect == "Skins":
+        # The most annoying part, handwriting each lore of each plant and making sure it's all centered and aligned.
         if state.current_skin == "sunflower":
             scaled = pygame.transform.scale_by(assets.sunflower_player_stare, 1.9)
             assets.screen.blit(scaled, scaled.get_rect(center = (313, 197)))
@@ -211,6 +247,7 @@ def display_controls_screen() -> None:
             text = create_text("too fictional? We'll never know.", "black", 20)
             assets.screen.blit(text, text.get_rect(midleft = (356, HEIGHT + ADD * 6)))
 
+        # Depending on if the button is selected or not, we need to render the outline a different way. It doesn't need tooltips
         sunflower_button = pygame.Surface((8, 8))
         sunflower_button.fill((151, 93, 47))
         if state.current_skin == "sunflower":
@@ -260,6 +297,245 @@ def display_controls_screen() -> None:
     state.options_skins_rect = create_button(240, 240, "SKINS", -1, 30, 5, 2, True)
 
 
+def display_infopedia() -> None:
+    """
+    Renders the infopedia menu on screen.
+
+    Args:
+        None
+
+    Returns:
+        None
+    """
+    assets.screen.blit(assets.start_screen, assets.start_screen.get_rect(topleft = (0, 0)))
+    assets.screen.blit(assets.zombie_stare, assets.zombie_stare.get_rect(center = (400, 250)))
+
+    text = add_outline_to_image(create_text("Infopedia", "#1c6e18", 60), thickness=3, outline_color=(0, 0, 0))
+    assets.screen.blit(text, text.get_rect(center = (400, 80)))
+    controls_bounds = pygame.Surface((370, 140))
+    controls_bounds.fill("#717171")
+    assets.screen.blit(add_outline_to_image(controls_bounds, 3, (0, 0, 0)), (250, 140))
+
+    # Easier for fine adjustments to just set a specific starting Y and space between each button
+    X_POS = 590
+    TEXT_SIZE = 21
+    WIDTH = 67
+    state.crawler_rect = create_button(X_POS, 153, "Crawler", -1, TEXT_SIZE, 2, 1, True, width=WIDTH)
+    state.head_rect = create_button(X_POS, 173, "Head", -1, TEXT_SIZE, 2, 1, True, width=WIDTH)
+    state.charger_rect = create_button(X_POS, 193, "Charger", -1, TEXT_SIZE, 2, 1, True, width=WIDTH)
+    state.bomber_rect = create_button(X_POS, 213, "Bomber", -1, TEXT_SIZE, 2, 1, True, width=WIDTH)
+    state.imp_rect = create_button(X_POS, 233, "Imp", -1, TEXT_SIZE, 2, 1, True, width=WIDTH)
+    state.miner_rect = create_button(X_POS, 253, "Miner", -1, TEXT_SIZE, 2, 1, True, width=WIDTH)
+    state.shield_rect = create_button(X_POS, 273, "Shield", -1, TEXT_SIZE, 2, 1, True, width=WIDTH)
+
+    # Probably the longest part- individually writing lore and making sure the size and all is good
+    match state.viewing_enemy:
+        case "crawler":
+            zombie = pygame.transform.scale_by(assets.zombie_crawler_walk[0], 1.5)
+            assets.screen.blit(zombie, zombie.get_rect(center = (305, 210)))
+
+            text = add_outline_to_image(create_text("ZOMBIE CRAWLER", "red", 30), 1, (0, 0, 0))
+            assets.screen.blit(text, text.get_rect(center = (450, 160)))
+            text = create_text("Mov. Speed: 5", "black", 15)
+            assets.screen.blit(text, text.get_rect(bottomleft = (350, 190)))
+            text = create_text("Threat Level: Low", "black", 15)
+            assets.screen.blit(text, text.get_rect(bottomleft = (450, 190)))
+
+            START = 200
+            X_START = 352
+            DIFF = 12
+            text = create_text("  This zombie loves to nibble at the toes of", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 1)))
+            text = create_text("unsuspecting victims. They say that those who", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 2)))
+            text = create_text("are affected seem to have their memory of such", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 3)))
+            text = create_text("incidents wiped. Very odd.", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 4)))
+            text = create_text("A simple jump will defeat any hazard it brings.", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 5)))
+        case "head":
+            zombie = pygame.transform.scale_by(assets.zombie_head_walk[0], 1.5)
+            assets.screen.blit(zombie, zombie.get_rect(center = (305, 210)))
+
+            text = add_outline_to_image(create_text("ZOMBIE HEAD", "red", 30), 1, (0, 0, 0))
+            assets.screen.blit(text, text.get_rect(center = (450, 160)))
+            text = create_text("Mov. Speed: 5", "black", 15)
+            assets.screen.blit(text, text.get_rect(bottomleft = (350, 190)))
+            text = create_text("Threat Level: Low", "black", 15)
+            assets.screen.blit(text, text.get_rect(bottomleft = (450, 190)))
+
+            START = 200
+            X_START = 352
+            DIFF = 12
+            text = create_text("  Zombies vs plants? What is that?", "black", 14, False, True)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 1)))
+            text = create_text("It has red eyes. Look at it.", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 2)))
+            text = create_text("What is it? Why does it fly? Where is it going?", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 3)))
+            text = create_text("Nobody has the answers. Just don't jump into it,", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 4)))
+            text = create_text("and it poses no threat. ", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 5)))
+            text = create_text("You do have a brain, right?", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 6)))
+        case "charger":
+            zombie = pygame.transform.scale_by(assets.zombie_charger_walk[0], 1)
+            assets.screen.blit(zombie, zombie.get_rect(center = (305, 210)))
+
+            text = add_outline_to_image(create_text("ZOMBIE CHARGER", "red", 30), 1, (0, 0, 0))
+            assets.screen.blit(text, text.get_rect(center = (450, 160)))
+            text = create_text("Mov. Speed: 0-20 !!", "black", 15)
+            rect = text.get_rect(bottomleft = (350, 190))
+            assets.screen.blit(text, rect)
+            text = create_text("Threat Level: Medium", "black", 15)
+            assets.screen.blit(text, text.get_rect(bottomleft = (450, 190)))
+            if rect.collidepoint(pygame.mouse.get_pos()):
+                tooltip = add_outline_to_image(add_background_to_text(create_text("This zombie speeds up after spawning.", "black", 15), "#C5C5C5", 13), 1, (0, 0, 0))
+                text = create_text(">>", "#000000", 17)
+                tooltip.blit(text, (5, 2))
+                tooltip_rect = tooltip.get_rect(bottomleft = pygame.mouse.get_pos())
+                assets.screen.blit(tooltip, tooltip_rect)
+
+            START = 200
+            X_START = 352
+            DIFF = 12
+            text = create_text("  He was just some guy working in demolition", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 1)))
+            text = create_text("when the outbreak hit. Now all he ever does is", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 2)))
+            text = create_text("charge at anything. Pure muscle, not any brain.", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 3)))
+            text = create_text("The movement is pretty unpredictable. You might", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 4)))
+            text = create_text("want to dash up and past the charger as it", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 5)))
+            text = create_text("runs past you.", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 6)))
+        case "bomber":
+            zombie = pygame.transform.scale_by(assets.zombie_bomber_walk[1], 1)
+            assets.screen.blit(zombie, zombie.get_rect(center = (305, 210)))
+
+            text = add_outline_to_image(create_text("ZOMBIE BOMBER", "red", 30), 1, (0, 0, 0))
+            assets.screen.blit(text, text.get_rect(center = (450, 160)))
+            text = create_text("Mov. Speed: 0.333", "black", 15)
+            rect = text.get_rect(bottomleft = (350, 190))
+            assets.screen.blit(text, rect)
+            text = create_text("Threat Level: Low", "black", 15)
+            assets.screen.blit(text, text.get_rect(bottomleft = (450, 190)))
+
+            START = 200
+            X_START = 352
+            DIFF = 12
+            text = create_text("  Has a love for homemade bombs and a", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 1)))
+            text = create_text("rather self-inflicted fear of airport TSA.", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 2)))
+            text = create_text("Less of an enemy and more like a bootleg", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 3)))
+            text = create_text("powerup. Try to pop the bomber when a bunch of", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 4)))
+            text = create_text("obstacles are near it to clear the field for a", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 5)))
+            text = create_text("second or two. Don't let it get too close!", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 6)))
+        case "imp":
+            zombie = pygame.transform.scale_by(assets.zombie_imp_walk[0], 1)
+            assets.screen.blit(zombie, zombie.get_rect(center = (305, 210)))
+
+            text = add_outline_to_image(create_text("ZOMBIE IMP", "red", 30), 1, (0, 0, 0))
+            assets.screen.blit(text, text.get_rect(center = (450, 160)))
+            text = create_text("Mov. Speed: 5 !!", "black", 15)
+            rect = text.get_rect(bottomleft = (350, 190))
+            assets.screen.blit(text, rect)
+            text = create_text("Threat Level: High", "black", 15)
+            assets.screen.blit(text, text.get_rect(bottomleft = (450, 190)))
+            if rect.collidepoint(pygame.mouse.get_pos()):
+                tooltip = add_outline_to_image(add_background_to_text(create_text("This zombie only moves in the air.", "black", 15), "#C5C5C5", 13), 1, (0, 0, 0))
+                text = create_text(">>", "#000000", 17)
+                tooltip.blit(text, (5, 2))
+                tooltip_rect = tooltip.get_rect(bottomleft = pygame.mouse.get_pos())
+                assets.screen.blit(tooltip, tooltip_rect)
+
+            START = 200
+            X_START = 352
+            DIFF = 12
+            text = create_text("  It's very scary.", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 1)))
+            text = create_text("Try not to move when the imp lands next to you.", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 2)))
+            text = create_text("It physically can't kill you if it isn't moving", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 3)))
+            text = create_text("unless you move into it. Try to dash under the imp", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 4)))
+            text = create_text("as it jumps too. It's much easier to dodge at the", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 5)))
+            text = create_text("peak of the jump. Good luck!", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 6)))
+        case "miner":
+            zombie = pygame.transform.scale_by(assets.zombie_miner_walk[2], 1.2)
+            assets.screen.blit(zombie, zombie.get_rect(center = (305, 210)))
+
+            text = add_outline_to_image(create_text("ZOMBIE MINER", "red", 30), 1, (0, 0, 0))
+            assets.screen.blit(text, text.get_rect(center = (450, 160)))
+            text = create_text("Mov. Speed: 3/5 !!", "black", 15)
+            rect = text.get_rect(bottomleft = (350, 190))
+            assets.screen.blit(text, rect)
+            text = create_text("Threat Level: Medium", "black", 15)
+            assets.screen.blit(text, text.get_rect(bottomleft = (450, 190)))
+            if rect.collidepoint(pygame.mouse.get_pos()):
+                tooltip = add_outline_to_image(add_background_to_text(create_text("This zombie moves faster when it is unburrowed.", "black", 15), "#C5C5C5", 13), 1, (0, 0, 0))
+                text = create_text(">>", "#000000", 17)
+                tooltip.blit(text, (5, 2))
+                tooltip_rect = tooltip.get_rect(bottomleft = pygame.mouse.get_pos())
+                assets.screen.blit(tooltip, tooltip_rect)
+
+            START = 200
+            X_START = 352
+            DIFF = 12
+            text = create_text("  Fell in love with prospecting. As a child,", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 1)))
+            text = create_text("it yearned for the mines.", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 2)))
+            text = create_text("It cannot kill you when it is burrowing. When it", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 3)))
+            text = create_text("is unburrowing, try to either stay at the far", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 4)))
+            text = create_text("left of the burrow, or anywhere past the burrow", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 5)))
+        case "shield":
+            zombie = pygame.transform.scale_by(assets.zombie_shield_walk[0], 1.2)
+            assets.screen.blit(zombie, zombie.get_rect(center = (305, 210)))
+
+            text = add_outline_to_image(create_text("ZOMBIE SHIELD", "red", 30), 1, (0, 0, 0))
+            assets.screen.blit(text, text.get_rect(center = (450, 160)))
+            text = create_text("Mov. Speed: 1", "black", 15)
+            rect = text.get_rect(bottomleft = (350, 190))
+            assets.screen.blit(text, rect)
+            text = create_text("Threat Level: High", "black", 15)
+            assets.screen.blit(text, text.get_rect(bottomleft = (450, 190)))
+
+            START = 200
+            X_START = 352
+            DIFF = 12
+            text = create_text("  Awfully spooky and ghostly.", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 1)))
+            text = create_text("Although it cannot directly hurt you, this", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 2)))
+            text = create_text("creature can cause major psycological damage,", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 3)))
+            text = create_text("as it can block vision onto other enemies.", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 4)))
+            text = create_text("You should run through it and keep heavy track", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 5)))
+            text = create_text("of obstacles. Don't get overwhelmed!", "black", 13)
+            assets.screen.blit(text, text.get_rect(bottomleft = (X_START, START + DIFF * 6)))
+
+    # back button
+    state.controls_back_rect = create_button(230, 153, "<<", -1, 30, 5, 2)
+
+
 def display_end_screen() -> None:
     """
     Renders the ending menu on screen.
@@ -279,6 +555,134 @@ def display_end_screen() -> None:
     assets.score_text = pygame.transform.scale_by(assets.game_font.render(f"Score: {state.score // 100}", False, "Green"), 2)
     assets.screen.blit(assets.game_over, assets.game_over.get_rect(center = (400, 80)))
     assets.screen.blit(assets.score_text, assets.score_text.get_rect(center = (400, 300)))
+
+    text = create_text("Press " + pygame.key.name(state.keys["jump"]) + " to restart", "Green", 40)
+    assets.screen.blit(text, text.get_rect(center = (400, 330)))
+
+    # High scores
+    # If we're above a specific score (depending on difficulty, we'll rewrite the high-score file.)
+    if (state.score // 100 >= 1500 and state.score_thresholds == "normal") or (state.score // 100 >= 360 and state.score_thresholds == "easy"):
+        scores = []
+        with open("high_scores.txt", "r") as f:
+            for line in f:
+                line = line.strip()
+                if not line: continue # get rid of whitespaces- strip would leave an empty line, and empty strings are "false"
+                skin, score_str = line.split(":")
+                scores.append([skin, int(score_str)]) # Separate the skin and the score into two items in a sublist, then append that into a bigger main scores list
+
+        player = [state.current_skin.title(), state.score // 100]
+        scores.append(player) # Append the current player skin and score to a sublist, and append it to the main scores list
+
+        scores.sort(key=lambda item: item[1], reverse=True) # Learned that lambda is an anonymous function in python- grab the scores only from each individual sublist and sort based off those
+        top_five = scores[:5] # Take the first five scores only (disgarding the 6th)
+
+        with open("high_scores.txt", "w") as f:
+            for skin, score in top_five:
+                f.write(f"{skin}:{score}\n") # Rewrite each score onto the file
+
+    scores = []
+    with open("high_scores.txt", "r") as f:
+        for line in f:
+            # The exactly same method we did above, this time we just read the values (incase we didn't make it to a score threshold)
+            line = line.strip()
+            if not line: continue # get rid of whitespaces (same as above)
+            skin, score_str = line.split(":")
+            scores.append([skin, int(score_str)])
+    
+    score_bound = pygame.Surface((200, 170))
+    score_bound.fill("#717171")
+    assets.screen.blit(score_bound, score_bound.get_rect(center = (170, 200)))
+
+    text = create_text("High Scores", "black", 35, True)
+    assets.screen.blit(text, text.get_rect(center = (170, 145)))
+
+    item = scores[0]
+    text = create_text(f"{item[0]}: {item[1]}", "black", 25)
+    assets.screen.blit(text, text.get_rect(center = (170, 175)))
+
+    item = scores[1]
+    text = create_text(f"{item[0]}: {item[1]}", "black", 25)
+    assets.screen.blit(text, text.get_rect(center = (170, 195)))
+
+    item = scores[2]
+    text = create_text(f"{item[0]}: {item[1]}", "black", 25)
+    assets.screen.blit(text, text.get_rect(center = (170, 215)))
+
+    item = scores[3]
+    text = create_text(f"{item[0]}: {item[1]}", "black", 25)
+    assets.screen.blit(text, text.get_rect(center = (170, 235)))
+
+    item = scores[4]
+    text = create_text(f"{item[0]}: {item[1]}", "black", 25)
+    assets.screen.blit(text, text.get_rect(center = (170, 255)))
+    #region Last killed by
+
+    # Main bg
+    surf = pygame.Surface((160, 200), pygame.SRCALPHA) # for some reason surfaces need this tag to be rotated
+    surf.fill("#E6E6E6")
+    surf = pygame.transform.rotate(surf, -6)
+    assets.screen.blit(surf, surf.get_rect(center = (650, 200)))
+
+    # sub bg
+    surf = pygame.Surface((140, 140), pygame.SRCALPHA)
+    surf.fill("#AEAEAE")
+    surf = pygame.transform.rotate(surf, -6)
+    assets.screen.blit(surf, surf.get_rect(center = (650, 180)))
+
+    text = create_text("Killed by", "black", 18)
+    text = pygame.transform.rotate(text, -6)
+    assets.screen.blit(text, text.get_rect(center = (650, 265)))
+
+    match state.last_killed_by:
+        case "zombie_crawler":
+            zombie = pygame.transform.scale_by(assets.zombie_crawler_walk[0], 1.5)
+            zombie = pygame.transform.rotate(zombie, -6)
+            assets.screen.blit(zombie, zombie.get_rect(center = (650, 180)))
+
+            text = create_text("ZOMBIE CRAWLER", "black", 24)
+            text = pygame.transform.rotate(text, -6)
+            assets.screen.blit(text, text.get_rect(center = (650, 278)))
+        case "zombie_head":
+            zombie = pygame.transform.scale_by(assets.zombie_head_walk[0], 1.5)
+            zombie = pygame.transform.rotate(zombie, -6)
+            assets.screen.blit(zombie, zombie.get_rect(center = (650, 180)))
+
+            text = create_text("ZOMBIE HEAD", "black", 24)
+            text = pygame.transform.rotate(text, -6)
+            assets.screen.blit(text, text.get_rect(center = (650, 278)))
+        case "zombie_charger":
+            zombie = pygame.transform.scale_by(assets.zombie_charger_walk[0], 1)
+            zombie = pygame.transform.rotate(zombie, -6)
+            assets.screen.blit(zombie, zombie.get_rect(center = (650, 180)))
+
+            text = create_text("ZOMBIE CHARGER", "black", 24)
+            text = pygame.transform.rotate(text, -6)
+            assets.screen.blit(text, text.get_rect(center = (650, 278)))
+        case "zombie_bomber":
+            zombie = pygame.transform.scale_by(assets.zombie_bomber_walk[0], 1.5)
+            zombie = pygame.transform.rotate(zombie, -6)
+            assets.screen.blit(zombie, zombie.get_rect(center = (650, 180)))
+
+            text = create_text("ZOMBIE BOMBER", "black", 24)
+            text = pygame.transform.rotate(text, -6)
+            assets.screen.blit(text, text.get_rect(center = (650, 278)))
+        case "zombie_imp":
+            zombie = pygame.transform.scale_by(assets.zombie_imp_walk[0], 1.5)
+            zombie = pygame.transform.rotate(zombie, -6)
+            assets.screen.blit(zombie, zombie.get_rect(center = (650, 180)))
+
+            text = create_text("ZOMBIE IMP", "black", 24)
+            text = pygame.transform.rotate(text, -6)
+            assets.screen.blit(text, text.get_rect(center = (650, 278)))
+        case "zombie_miner":
+            zombie = pygame.transform.scale_by(assets.zombie_miner_walk[2], 1.5)
+            zombie = pygame.transform.rotate(zombie, -6)
+            assets.screen.blit(zombie, zombie.get_rect(center = (650, 180)))
+
+            text = create_text("ZOMBIE MINER", "black", 24)
+            text = pygame.transform.rotate(text, -6)
+            assets.screen.blit(text, text.get_rect(center = (650, 278)))
+    #endregion
 
 
 def player_animation() -> None:
@@ -318,7 +722,7 @@ def player_animation() -> None:
         elif state.current_skin == "strawberry": assets.player_surf = assets.strawberry_player_walk[int(assets.player_index)]
     assets.player_hitbox.center = assets.player_rect.center
 
-    if (state.invulnerable and (pygame.time.get_ticks() - state.invulnerability_frames) % 400 < 200) or (state.tmp_invul and (pygame.time.get_ticks() - state.tmp_invul_frames % 400 < 200)):
+    if (state.invulnerable and (pygame.time.get_ticks() - state.invulnerability_frames) % 400 < 200) or (state.tmp_invul and (pygame.time.get_ticks() - state.tmp_invul_frames) % 400 < 200): # If we're invulnerable and the frame is 0-200/400, then we should be invisible (to mimic flashing)
         assets.player_surf.set_alpha(0)
     else:
         assets.player_surf.set_alpha(255)
@@ -337,7 +741,7 @@ def render_player() -> None:
     Returns:
         None
     """
-    
+    # Used for when we pause and don't want to animate the player)
     if state.dashing[0] and state.dashing[2] == "right":
         if state.current_skin == "sunflower": assets.player_surf = assets.sunflower_player_dash_right
         elif state.current_skin == "carrot": assets.player_surf = assets.carrot_player_dash_right
@@ -373,7 +777,7 @@ def render_background() -> None:
     Returns:
         None
     """
-
+    # Move it along and teleport it back to the start if it reaches the left
     if not state.paused:
         assets.sky_pos_1 -= 1
         assets.sky_pos_2 -= 1
@@ -394,7 +798,7 @@ def handle_animations() -> None:
     Returns:
         None
     """
-
+    # Most just change a sprite to another at a specific interval then reset the animation timer
     current_tick = pygame.time.get_ticks()
     if current_tick > assets.timers["zombie_head"]:
         if obs.obstacles["zombie_head"]["index"] == 0: obs.obstacles["zombie_head"]["index"] = 1
@@ -438,6 +842,7 @@ def handle_animations() -> None:
     if assets.explosion_frame != -1:
         rect = assets.explosion[assets.explosion_frame].get_rect(center = (assets.explosion_pos))
         if rect.colliderect(assets.player_hitbox):
+            state.last_killed_by = "zombie_bomber"
             obs.kill_player()
 
         assets.screen.blit(assets.explosion[assets.explosion_frame], rect)
@@ -455,10 +860,12 @@ def handle_animations() -> None:
         obs.obstacles["zombie_shield"]["index"] += 1
         if obs.obstacles["zombie_shield"]["index"] == 8: obs.obstacles["zombie_shield"]["index"] = 0
         obs.obstacles["zombie_shield"]["surf"] = assets.zombie_shield_walk[obs.obstacles["zombie_shield"]["index"]]
-    if (current_tick - state.invulnerability_frames) > 5000 and state.invulnerable:
+    if (current_tick - state.invulnerability_frames) > 130 and state.hurt_fx == True:
+        state.hurt_fx = False
+    if (current_tick - state.invulnerability_frames) > 2000 and state.invulnerable:
         state.invulnerable = False
-    if (current_tick - assets.last_powerup_spawn) > assets.powerup_cooldown and ((state.score_thresholds == "normal" and state.score // 100 > 0) or (state.score_thresholds == "easy" and state.score // 100 > 240)):
-        assets.powerup_cooldown = randint(10000, 15000)
+    if (current_tick - assets.last_powerup_spawn) > assets.powerup_cooldown and ((state.score_thresholds == "normal" and state.score // 100 > 900) or (state.score_thresholds == "easy" and state.score // 100 > 240)):
+        assets.powerup_cooldown = randint(25000, 30000)
         assets.last_powerup_spawn = pygame.time.get_ticks()
         rand = randint(0, 2)
         if rand == 0:
@@ -468,14 +875,11 @@ def handle_animations() -> None:
         else:
             assets.active = "lives"
         assets.powerup_rect.left = 900
-    if (current_tick - state.boosting_score_frames) > 10000 and state.boosting_score == True:
-        state.boosting_score = False
-    if (current_tick - state.tmp_invul_frames) > 10000 and state.tmp_invul == True:
-        state.tmp_invul = False
+    if (current_tick - state.boosting_score_frames) > 10000 and state.boosting_score == True: state.boosting_score = False
+    if (current_tick - state.tmp_invul_frames) > 5000 and state.tmp_invul == True: state.tmp_invul = False
 
 
-
-def draw_text(x: int, y: int, string: str, color: str, size: int = 20, bold: bool=False, italic: bool=False):
+def draw_text(x: int, y: int, string: str, color: str, size: int = 20, bold: bool=False, italic: bool=False) -> None:
     """
     Draws text at a specific location on screen.
 
@@ -489,6 +893,9 @@ def draw_text(x: int, y: int, string: str, color: str, size: int = 20, bold: boo
         size (int, optional): The size of the text. Defaults to 20.
         bold (bool, optional): Whether the text is bold or not. Defaults to False.
         italic (bool, optional): Whether the text is in italics or not. Defaults to False
+
+    Returns:
+        None
     """
 
     font = pygame.font.Font("assets/font/Pixeltype.ttf", size)
@@ -534,13 +941,15 @@ def add_outline_to_image(image: pygame.Surface, thickness: int, outline_color: t
         pygame.Surface: A new surface, sized (orig_width + 2*thickness, 
                         orig_height + 2*thickness), containing the outlined image.
     """
-    outlined_surf = pygame.Surface((image.get_width()  + 2 * thickness, image.get_height() + 2 * thickness), flags=pygame.SRCALPHA)  # allow per-pixel alpha
+    outlined_surf = pygame.Surface((image.get_width()  + 2 * thickness, image.get_height() + 2 * thickness), flags=pygame.SRCALPHA)  # allow per-pixel alpha, blitting without it can be silly
     
     base_copy = image.copy().convert_alpha()
     black_copy = image.copy().convert_alpha()
     black_copy.fill(outline_color + (255,), None, pygame.BLEND_RGBA_MULT)
 
-    for dx in range(-thickness, thickness + 1): # could be laggy? its 8x around
+    # Cool method to add a border around an image
+    # Make 8 black copies of the image, then blit the original onto the middle.
+    for dx in range(-thickness, thickness + 1): # could be laggy? its 8x around (before it was 4 but looked funny)
         for dy in range(-thickness, thickness + 1):
             if dx == 0 and dy == 0:
                 continue # skip the center
@@ -571,7 +980,28 @@ def add_background_to_text(text: pygame.Surface, bg_color: tuple | str, padding:
     surf = pygame.Surface((width, height))
 
     surf.fill(bg_color)
-    surf.blit(text, (padding, padding), area=bounds) # Only grab pixels from the 
+    surf.blit(text, (padding, padding), area=bounds) # Only grab pixels from the bounds
+    return surf
+
+
+def add_bg_to_text_width(text: pygame.Surface, bg_color: tuple | str, width: int, padding: int=1) -> pygame.Surface:   
+    """
+    Adds a background to text with a specific background width.
+
+    Args:
+        text (pygame.Surface): The text to add a background to
+        bg_color (tuple | str): The background color of the text
+        width (int): The width of the background
+        padding (int, optional): The padding of the background. Defaults to 1
+    """
+    txt_width, height = text.size
+    
+    height += 2 * padding
+
+    surf = pygame.Surface((width, height))
+
+    surf.fill(bg_color)
+    surf.blit(text, ((width - txt_width) // 2, padding)) 
     return surf
 
 
@@ -587,26 +1017,36 @@ def render_tooltip(rect: pygame.Rect) -> None:
     Returns:
         None
     """
-
     msg = ""
 
     if not rect.collidepoint(pygame.mouse.get_pos()): return [None, None]
 
-    if rect == state.start_game_rect: msg = "Click to start a new game!"
-    elif rect == state.controls_rect: msg = "Click to view and customize game options!"
-    elif rect == state.quit_rect: msg = "Click to quit the game!"
-    elif rect in [assets.jump_rect, assets.dash_right_rect, assets.dash_left_rect, assets.pop_balloon_rect] and not state.waiting_for_key[0]: msg = "Click to set the button mapping!"
-    elif rect in [assets.jump_rect, assets.dash_right_rect, assets.dash_left_rect, assets.pop_balloon_rect] and state.waiting_for_key[0]: msg = "ESC/MSB to reset to defaults."
-    elif rect == state.controls_back_rect: msg = "Click to return to the main menu!"
-    elif rect == state.pause_resume_rect: msg = "Click to resume the game!"
-    elif rect == state.pause_quit_rect: msg = "Click to return to the main menu!"
-    elif rect == state.options_controls_rect: msg = "Change control mappings"
-    elif rect == state.options_difficulty_rect: msg = "Change game difficulty/behaviors"
-    elif rect == state.options_skins_rect: msg = "Change your player skin"
-    elif rect == assets.dash_freedom_rect: msg = "Toggle limited dash moment vs free movement"
-    elif rect == assets.score_thresholds_rect: msg = "Toggle between normal/easy score thresholds (when the next stage happens)"
-    elif rect == assets.lives_rect: msg = "Click to change your starting lives!"
-    elif rect == assets.balloon_destruction_rect: msg = "Toggle whether to click to destroy balloons or to press a button"
+    match rect:
+        case state.start_game_rect: msg = "Click to start a new game!"
+        case state.controls_rect: msg = "Click to view and customize game options!"
+        case state.infopedia_rect: msg = "Click to view a catalogue of all enemies!"
+        case state.quit_rect: msg = "Click to quit the game!"
+        case _ if rect in [assets.jump_rect, assets.dash_right_rect, assets.dash_left_rect, assets.pop_balloon_rect] and not state.waiting_for_key[0]: msg = "Click to set the button mapping!"
+        case _ if rect in [assets.jump_rect, assets.dash_right_rect, assets.dash_left_rect, assets.pop_balloon_rect] and state.waiting_for_key[0]: msg = "ESC/MSB to reset to defaults."
+        case state.controls_back_rect: msg = "Click to return to the main menu!"
+        case state.pause_resume_rect: msg = "Click to resume the game!"
+        case state.pause_quit_rect: msg = "Click to return to the main menu!"
+        case state.options_controls_rect: msg = "Change control mappings"
+        case state.options_difficulty_rect: msg = "Change game difficulty/behaviors"
+        case state.options_skins_rect: msg = "Change your player skin"
+        case assets.dash_freedom_rect: msg = "Toggle limited dash moment vs free movement"
+        case assets.score_thresholds_rect: msg = "Toggle between normal/easy score thresholds (when the next stage happens)"
+        case assets.lives_rect: msg = "Click to change your starting lives!"
+        case assets.balloon_destruction_rect: msg = "Toggle whether to click to destroy balloons or to press a button"
+        case state.crawler_rect: msg = "View Zombie Crawler info"
+        case state.head_rect: msg = "View Zombie Head info"
+        case state.charger_rect: msg = "View Zombie Charger info"
+        case state.bomber_rect: msg = "View Zombie Bomber info"
+        case state.imp_rect: msg = "View Zombie Imp info"
+        case state.miner_rect: msg = "View Zombie Miner info"
+        case state.shield_rect: msg = "View Zombie Shield info"
+        case assets.music_rect: msg = "Toggle main menu and gameplay music"
+        case assets.sound_fx_rect: msg = "Toggle sound effects (jumping, menu, etc.)"
 
     if msg == "": return [None, None]
     
@@ -620,7 +1060,7 @@ def render_tooltip(rect: pygame.Rect) -> None:
     return [tooltip, tooltip_rect]
 
 
-def create_button(x: int, y: int, msg: str, opacity: int=-1, text_size: int=35, padding: int=9, border_size: int=3, selection=False) -> pygame.Rect:
+def create_button(x: int, y: int, msg: str, opacity: int=-1, text_size: int=35, padding: int=9, border_size: int=3, selection: bool=False, width: int=-1) -> pygame.Rect:
     """
     Creates a button at a specific location and renders tooltips.
 
@@ -634,22 +1074,36 @@ def create_button(x: int, y: int, msg: str, opacity: int=-1, text_size: int=35, 
         text_size (int, optional): The size of the text. Defaults to 35
         padding (int, optional): The size of the padding around the text. Defaults to 9px
         border_size (int, optional): The border size of the button. Defaults to 3px
+        selection (bool, optional): Whether the button is a selection button, which means it changes it's color depending on whether a variable is a value or not
+        width (int, optional): Whether the button should have a constant width, and what width should it have. A value of -1 means it will follow the text size. Defaults to -1
 
     Returns:
         pygame.Rect: The rectangle of the button
     """
 
-
-    button = add_outline_to_image(add_background_to_text(create_text(msg, "black", text_size), "#717171", padding), border_size, (0, 0, 0))
+    if width != -1: button = add_outline_to_image(add_bg_to_text_width(create_text(msg, "black", text_size), "#717171", width, padding), border_size, (0, 0, 0))
+    else: button = add_outline_to_image(add_background_to_text(create_text(msg, "black", text_size), "#717171", padding), border_size, (0, 0, 0))
     if opacity != -1: button.set_alpha(opacity)
     button_rect = button.get_rect(center=(x, y))
     info = render_tooltip(button_rect)
     if info[0] != None:
-        button = add_outline_to_image(add_background_to_text(create_text(msg, "black", text_size), "#515151", padding), border_size, (0, 0, 0))
+        if width != -1: button = add_outline_to_image(add_bg_to_text_width(create_text(msg, "black", text_size), "#515151", width, padding), border_size, (0, 0, 0))
+        else: button = add_outline_to_image(add_background_to_text(create_text(msg, "black", text_size), "#515151", padding), border_size, (0, 0, 0))
         if opacity != -1: button.set_alpha(opacity)
         button_rect = button.get_rect(center=(x, y))
-    if selection and ((state.controls_sect == "Controls" and msg == "CONTROLS") or (state.controls_sect == "Difficulty" and msg == "DIFFICULTY") or (state.controls_sect == "Skins" and msg == "SKINS")):
-        button = add_outline_to_image(add_background_to_text(create_text(msg, "black", text_size), "#515151", padding), border_size, (0, 0, 0))
+    if selection and (
+        (state.controls_sect == "Controls" and msg == "CONTROLS") or 
+        (state.controls_sect == "Difficulty" and msg == "DIFFICULTY") or 
+        (state.controls_sect == "Skins" and msg == "SKINS") or
+        (state.viewing_enemy == "crawler" and msg == "Crawler") or 
+        (state.viewing_enemy == "head" and msg == "Head") or 
+        (state.viewing_enemy == "charger" and msg == "Charger") or 
+        (state.viewing_enemy == "bomber" and msg == "Bomber") or 
+        (state.viewing_enemy == "imp" and msg == "Imp") or 
+        (state.viewing_enemy == "miner" and msg == "Miner") or 
+        (state.viewing_enemy == "shield" and msg == "Shield")):
+        if width != -1: button = add_outline_to_image(add_bg_to_text_width(create_text(msg, "black", text_size), "#515151", width, padding), border_size, (0, 0, 0))
+        else: button = add_outline_to_image(add_background_to_text(create_text(msg, "black", text_size), "#515151", padding), border_size, (0, 0, 0))
         if opacity != -1: button.set_alpha(opacity)
         button_rect = button.get_rect(center=(x, y))
     assets.screen.blit(button, button_rect)

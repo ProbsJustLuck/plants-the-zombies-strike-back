@@ -1,3 +1,6 @@
+# Contains all assets used in the game, so we don't lag it out by loading assets every frame
+# ALL PIXABAY STUFF COME FROM THIS LICENSE: https://pixabay.com/service/license-summary/ (freeuse)
+
 import pygame
 import constants
 from state import *
@@ -112,6 +115,8 @@ explosion_frame = -1
 explosion_pos = (0, 0)
 
 zombie_imp_walk = [
+    # https://pixabay.com/illustrations/zombie-monster-pixel-undead-scary-9647265/
+    # https://pixabay.com/illustrations/zombie-monster-undead-pixel-scary-9647266/
     pygame.transform.scale_by(pygame.image.load("assets/obstacles/zombie_imp/idle.png"), 1),
     pygame.transform.scale_by(pygame.image.load("assets/obstacles/zombie_imp/leap.png"), 1)
 ]
@@ -139,12 +144,15 @@ zombie_shield_walk = [
 #region Powerups
 last_powerup_spawn = 0
 powerup_cooldown = randint(25000, 30000)
+#powerup_cooldown = 0
 active = "none"
 
 score_booster = pygame.transform.scale_by(pygame.image.load("assets/powerups/score_booster.png"), 3)
 invulnerability = pygame.transform.scale_by(pygame.image.load("assets/powerups/invulnerability.png"), 3)
 lives_powerup = pygame.transform.scale_by(pygame.image.load("assets/powerups/lives.png"), 3)
-powerup_rect = score_booster.get_rect(midleft = (800, 260))
+heart = pygame.transform.scale_by(pygame.image.load("assets/powerups/heart.png"), 3)
+powerup_rect = score_booster.get_rect(midleft = (800, 230))
+#endregion
 
 #region Sounds
 ## https://pixabay.com/service/license-summary/
@@ -153,16 +161,31 @@ powerup_rect = score_booster.get_rect(midleft = (800, 260))
 player_jump_sound = pygame.mixer.Sound("assets/sounds/player_jump.mp3")
 player_jump_sound.set_volume(0.15)
 
+## https://pixabay.com/sound-effects/woosh-230554/
+player_dash = pygame.mixer.Sound("assets/sounds/player-dash.mp3")
+player_dash.set_volume(0.2)
+
 ## https://pixabay.com/music/video-games-gaming-music-8-bit-console-play-background-intro-theme-342069/
 intro_music = pygame.mixer.Sound("assets/sounds/intro_music.mp3")
-intro_music.set_volume(1 * 0)
+intro_music.set_volume(0.5)
 ## https://pixabay.com/music/video-games-exploration-chiptune-rpg-adventure-theme-336428/
 level_main = pygame.mixer.Sound("assets/sounds/level_main.mp3")
-level_main.set_volume(0.7 * 0)
+level_main.set_volume(0.5)
+
+# https://pixabay.com/sound-effects/balloon-pop-48030/
+pop = pygame.mixer.Sound("assets/sounds/balloon-pop.mp3")
+pop.set_volume(0.3)
+
+# https://pixabay.com/sound-effects/click-buttons-ui-menu-sounds-effects-button-7-203601/
+menu_click = pygame.mixer.Sound('assets/sounds/menu-click.mp3')
+
+# https://pixabay.com/sound-effects/turn-a-page-336933/
+page_turn = pygame.mixer.Sound("assets/sounds/page-turn.mp3")
 #endregion
 
 #region Game states
-player_stare = pygame.transform.scale_by(pygame.image.load("assets/obstacles/zombie_crawler/crawler_walk_1.png").convert_alpha(), 2) # the flower stares.
+zombie_stare = pygame.transform.scale_by(pygame.image.load("assets/obstacles/zombie_crawler/crawler_walk_1.png").convert_alpha(), 2) # the zombie stares. same license as above
+player_stare = pygame.transform.grayscale(pygame.transform.scale_by(pygame.image.load("assets/player/sunflower/player_stare.png"), 3))
 
 game_over = pygame.transform.scale_by(game_font.render("Game Over!", False, "Green"), 3) # Game over!
 score_text = pygame.transform.scale_by(game_font.render(f"Score: {score // 100}", False, "Green"), 2)
@@ -176,10 +199,12 @@ dash_right_rect = pygame.Rect(290, 175, 55, 20)
 dash_left_rect = pygame.Rect(290, 200, 55, 20)
 pop_balloon_rect = pygame.Rect(290, 225, 55, 20)
 
-dash_freedom_rect = pygame.Rect(290, 160, 55, 20)
-score_thresholds_rect = pygame.Rect(290, 180, 55, 20)
-lives_rect = pygame.Rect(290, 200, 55, 20)
-balloon_destruction_rect = pygame.Rect(290, 220, 55, 20)
+dash_freedom_rect = pygame.Rect(290, 150, 55, 20)
+score_thresholds_rect = pygame.Rect(290, 170, 55, 20)
+lives_rect = pygame.Rect(290, 190, 55, 20)
+balloon_destruction_rect = pygame.Rect(290, 210, 55, 20)
+music_rect = pygame.Rect(290, 230, 55, 20)
+sound_fx_rect = pygame.Rect(395, 230, 55, 20)
 
 # Slightly opaque screen
 see_through = pygame.Surface((800, 400)).convert_alpha()
@@ -189,7 +214,7 @@ see_through_rect = see_through.get_rect(topleft=(0, 0))
 pause_text = pygame.transform.scale_by(game_font.render("PAUSED", False, "Black"), 3)
 #endregion
 
-#region Zomboss sprites
+#region Yellowboss sprites
 intro_text = pygame.transform.scale_by(game_font.render("Press SPACE to jump over obstacles!", False, "Black"), 2)
 intro_text_rect = intro_text.get_rect(center = (400, 160))
 
@@ -199,6 +224,7 @@ intro_text_2_rect = intro_text_2.get_rect(center = (400, 160))
 intro_text_3 = pygame.transform.scale_by(game_font.render("Keep avoiding obstacles to gain score!", False, "Black"), 2)
 intro_text_3_rect = intro_text_3.get_rect(center = (400, 180))
 
+# pretend all mentions of zomboss are not here. i dont own rights to the name
 zomboss_sprite = {
     "anger": pygame.transform.scale_by(pygame.image.load("assets/zomboss/anger.png").convert_alpha(), 3.25),
     "confusion": pygame.transform.scale_by(pygame.image.load("assets/zomboss/confusion.png").convert_alpha(), 3.25),
@@ -208,7 +234,7 @@ zomboss_sprite = {
     "terror": pygame.transform.scale_by(pygame.image.load("assets/zomboss/terror.png").convert_alpha(), 3.25)
 }
 text_box = pygame.transform.scale(pygame.image.load("assets/zomboss/chat_bubble.png").convert_alpha(), (550, 90))
-zomboss_title = pygame.transform.scale_by(bold_font.render("Doctor Edgar Yellowboss", False, "Red"), 1)
+zomboss_title = pygame.transform.scale_by(bold_font.render("Doctor Gregory Yellowboss", False, "Red"), 1)
 typerwriter_1 = pygame.transform.scale_by(scaling_font.render("", False, "Black"), 1)
 typerwriter_2 = pygame.transform.scale_by(scaling_font.render("", False, "Black"), 1)
 typerwriter_3 = pygame.transform.scale_by(scaling_font.render("", False, "Black"), 1)

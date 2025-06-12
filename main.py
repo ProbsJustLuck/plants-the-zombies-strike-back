@@ -7,7 +7,6 @@ Commit: 97aa82ce5b0b74a472db5df1c2b7d8fe4ae3ceb7
 """
 
 # Log load time.
-
 import time
 start = time.time();
 
@@ -53,13 +52,23 @@ while state.running:
             state.dialogue_time_old = pygame.time.get_ticks()
         if state.boosting_score and not state.paused and not state.dialogue: state.boosting_score_add = pygame.time.get_ticks()
         else:
-            state.boosting_score_total += state.boosting_score_add - state.pause_time_old
+            state.boosting_score_total += state.boosting_score_add - state.boosting_score_old
             state.boosting_score_add = pygame.time.get_ticks()
             state.boosting_score_old = pygame.time.get_ticks()
 
         # Blit default level assetss
         render.render_background() 
         screen.blit(GROUND_SURF, (0, constants.GROUND_Y))
+
+        state.main_pause_button = render.create_button(20, 23, "||", -1, 30, 6, 1)
+
+        if state.lives > 0: assets.screen.blit(assets.heart, assets.heart.get_rect(topleft = (100, 10)))
+        if state.lives > 1: assets.screen.blit(assets.heart, assets.heart.get_rect(topleft = (150, 10)))
+        if state.lives > 2: assets.screen.blit(assets.heart, assets.heart.get_rect(topleft = (200, 10)))
+        surf = pygame.transform.scale_by(assets.score_booster, 0.9)
+        if state.boosting_score: assets.screen.blit(surf, surf.get_rect(topleft = (125, 60)))
+        surf = pygame.transform.scale_by(assets.invulnerability, 0.9)
+        if state.tmp_invul: assets.screen.blit(surf, surf.get_rect(topleft = (175, 60)))
 
         # Adjust player's vertical/horizontal location
         if not state.paused:
@@ -71,19 +80,29 @@ while state.running:
                 state.players_gravity_speed += 1
         if not state.paused and state.dash_freedom == "limited" and state.dashing[0]:
             if state.dashing[2] == "right":
-                if state.dashing[1] == 1 and assets.player_rect.left < 245: assets.player_rect.x += 10
-                elif state.dashing[1] == 2 and assets.player_rect.left < 445: assets.player_rect.x += 10
+                if state.dashing[1] == 1 and assets.player_rect.left < 245: 
+                    assets.player_rect.x += 10
+                    if state.dashing[1] == 1 and assets.player_rect.left < 235: assets.player_rect.x += 5
+                elif state.dashing[1] == 2 and assets.player_rect.left < 445:
+                    assets.player_rect.x += 10
+                    if state.dashing[1] == 2 and assets.player_rect.left < 435: assets.player_rect.x += 5
                 elif (state.dashing[1] == 2 and assets.player_rect.left == 445) or (state.dashing[1] == 1 and assets.player_rect.left == 245):
                     state.dashing[0] = False
                     state.dashing[2] = "None"
-                elif state.dashing[1] == 1 and assets.player_rect.left > 245: state.dashing[1] = 2
+                elif state.dashing[1] == 1 and assets.player_rect.left > 250: state.dashing[1] = 2
+                if assets.player_rect.left > 445: assets.player_rect.x = 445
             elif state.dashing[2] == "left":
-                if state.dashing[1] == 1 and assets.player_rect.left > 245: assets.player_rect.x -= 10
-                elif state.dashing[1] == 0 and assets.player_rect.left > 25: assets.player_rect.x -= 10
+                if state.dashing[1] == 1 and assets.player_rect.left > 245:
+                    assets.player_rect.x -= 10
+                    if state.dashing[1] == 1 and assets.player_rect.left > 255: assets.player_rect.x -= 5
+                elif state.dashing[1] == 0 and assets.player_rect.left > 25:
+                    assets.player_rect.x -= 10
+                    if state.dashing[1] == 0 and assets.player_rect.left > 35: assets.player_rect.x -= 5
                 elif (state.dashing[1] == 1 and assets.player_rect.left == 245) or (state.dashing[1] == 0 and assets.player_rect.left == 25):
                     state.dashing[0] = False
                     state.dashing[2] = "None"
-                elif state.dashing[1] == 1 and assets.player_rect.left < 245: state.dashing[1] = 0
+                elif state.dashing[1] == 1 and assets.player_rect.left < 240: state.dashing[1] = 0
+                if assets.player_rect.left < 25: assets.player_rect.x = 25
         elif not state.paused and state.dash_freedom == "free" and state.dashing[0]:
             if state.dashing[2] == "right" and assets.player_rect.left < 545: assets.player_rect.x += 10
             if state.dashing[2] == "left" and assets.player_rect.left > 25: assets.player_rect.x -= 10
@@ -95,16 +114,16 @@ while state.running:
             obs.render_shields()
             render.render_player()
         else:
+            # Handle player animation
+            render.player_animation()
             # Iterate through all obstacles (movement, collisions, etc.)
             state.obstacle_rect_list = obs.iterate_obstacles(state.obstacle_rect_list)
             # Animate obstacles
             render.handle_animations()
             obs.render_shields()
-            # Handle player animation
-            render.player_animation()
 
         if assets.active != "none":
-            assets.powerup_rect.left -= 2
+            if not state.paused: assets.powerup_rect.left -= 4
             if assets.active == "score_booster":
                 assets.screen.blit(assets.score_booster, assets.powerup_rect)
             elif assets.active == "invulnerability":
@@ -118,7 +137,7 @@ while state.running:
                     state.boosting_score = True
                     state.boosting_score_frames = pygame.time.get_ticks()
                 elif assets.active == "invulnerability":
-                    tmp_invul = True
+                    state.tmp_invul = True
                     state.tmp_invul_frames = pygame.time.get_ticks()
                 elif assets.active == "lives":
                     if state.lives < 3: state.lives += 1
@@ -153,6 +172,12 @@ while state.running:
         # Display the score
         state.score = render.display_score(screen, state.start_time)
 
+        if state.hurt_fx:
+            surf = pygame.Surface((800, 400))
+            surf.fill("red")
+            surf.set_alpha(60)
+            assets.screen.blit(surf, surf.get_rect(topleft = (0, 0)))
+
         # Pause menu
         if state.paused:
             assets.blurred_screen.blit(assets.screen, (0, 0))
@@ -166,26 +191,29 @@ while state.running:
             
 
         # Debug info
-        assets.coords_text = game_font.render(str(pygame.mouse.get_pos()), False, "Black")
-        assets.screen.blit(assets.coords_text, assets.coords_text.get_rect(topleft = (10, 10)))
+        if state.debug_mode:
+            assets.coords_text = game_font.render(str(pygame.mouse.get_pos()), False, "Black")
+            assets.screen.blit(assets.coords_text, assets.coords_text.get_rect(topright = (790, 10)))
 
-        assets.timer_text = game_font.render(str(assets.timers["next_obstacle_spawn"]) + ", " + str(assets.timers["next_obstacle_spawn"] // 100), False, "Black")
-        assets.screen.blit(assets.timer_text, assets.timer_text.get_rect(topleft = (10, 20)))
+            assets.timer_text = game_font.render(str(assets.timers["next_obstacle_spawn"]) + ", " + str(assets.timers["next_obstacle_spawn"] // 100), False, "Black")
+            assets.screen.blit(assets.timer_text, assets.timer_text.get_rect(topright = (790, 20)))
 
-        assets.paused_text = game_font.render(str(state.paused), False, "Black")
-        assets.screen.blit(assets.paused_text, assets.paused_text.get_rect(topleft = (10, 30)))
+            assets.paused_text = game_font.render(str(state.paused), False, "Black")
+            assets.screen.blit(assets.paused_text, assets.paused_text.get_rect(topright = (790, 30)))
 
-        assets.game_ticks_text = game_font.render(str(pygame.time.get_ticks()) + ", " + f"{clock.get_fps(): .2f}" + ", " + str(state.lives), False, "Black")
-        assets.screen.blit(assets.game_ticks_text, assets.game_ticks_text.get_rect(topleft = (10, 40)))
+            assets.game_ticks_text = game_font.render(str(pygame.time.get_ticks()) + ", " + f"{clock.get_fps(): .2f}" + ", " + str(state.lives) + ", " + str(state.boosting_score) + ", " + str(state.tmp_invul), False, "Black")
+            assets.screen.blit(assets.game_ticks_text, assets.game_ticks_text.get_rect(topright = (790, 40)))
 
-        text = game_font.render(str(state.dashing) + " " + str(assets.player_rect.left), False, "Black")
-        assets.screen.blit(text, text.get_rect(topleft = (10, 50)))
+            text = game_font.render(str(state.dashing) + " " + str(assets.player_rect.left), False, "Black")
+            assets.screen.blit(text, text.get_rect(topright = (790, 50)))
     # When game is over, display game over message
     else:
-        if state.score == 0 and not state.controls_menu:
+        if state.score == 0 and not state.controls_menu and not state.infopedia_menu:
             render.display_start_screen()
-        if state.score == 0 and state.controls_menu:
+        if state.score == 0 and state.controls_menu and not state.infopedia_menu:
             render.display_controls_screen()
+        if state.score == 0 and state.infopedia_menu and not state.controls_menu:
+            render.display_infopedia()
         elif state.render_screen and state.score != 0:
             state.render_screen = False
             render.display_end_screen()
